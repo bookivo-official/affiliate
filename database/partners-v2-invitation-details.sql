@@ -1,0 +1,23 @@
+-- Return only the account's own redeemed creator invitation; commission calculation is unchanged.
+CREATE OR REPLACE FUNCTION bookivo_partners.v2_view(who uuid, admin_view boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'bookivo_partners', 'pg_catalog'
+AS $function$
+declare p partners;u auth.users; cnt int; boost_pct int;boost_end timestamptz;
+begin
+ if not admin_view and auth.uid() is distinct from who then raise exception 'Sign in to continue';end if;
+ select * into p from partners where id=who;if not found then return null;end if;
+ select * into u from auth.users where id=who;
+ perform sync(who);
+ select count(*) into cnt from sales where partner=who and status='Qualified';
+ select b.rate,case when b.rate_days is null then null else b.claimed_at+make_interval(days=>b.rate_days) end into boost_pct,boost_end from boosts b where claimed=who and (rate_days is null or claimed_at+make_interval(days=>rate_days)>now()) order by rate desc limit 1;
+ return jsonb_build_object('id',p.id,'name',coalesce(p.display_name,(select display_name from public.bv_profiles where id=who),split_part(coalesce(u.email,'Partner'),'@',1)), 'email',u.email,'code',p.code,'verified',u.phone_confirmed_at is not null and nullif(u.phone,'') is not null,'phone',case when admin_view then u.phone when u.phone is not null then '••••••'||right(u.phone,4) else '' end,
+ 'boost',coalesce(boost_pct,0),'boostUntil',coalesce(extract(epoch from boost_end)*1000,0),
+ 'invitation',(select jsonb_build_object('code',b.code,'rate',b.rate,'until',case when b.rate_days is null then 0 else coalesce(extract(epoch from b.claimed_at+make_interval(days=>b.rate_days))*1000,0) end,'active',b.rate_days is null or b.claimed_at+make_interval(days=>b.rate_days)>now()) from boosts b where b.claimed=who order by (b.rate_days is null or b.claimed_at+make_interval(days=>b.rate_days)>now()) desc nulls last,b.rate desc,b.claimed_at desc,b.code limit 1),'rate',v2_rate(who),'count',cnt,'wallet',wallet(who),
+ 'links',coalesce((select jsonb_agg(jsonb_build_object('id',l.id,'product',l.book,'label',l.label,'channel',l.channel,'archived',l.archived,'code',coalesce(l.buyer_code,p.code),'created',extract(epoch from l.created)*1000) order by created desc) from links l where partner=who),'[]'::jsonb),
+ 'visits',coalesce((select jsonb_agg(jsonb_build_object('link',case when link_key='personal' then 'personal' else link_key end,'visitor',visitor_hash,'created',extract(epoch from (day::timestamp at time zone 'Asia/Kolkata'))*1000,'clicks',clicks)) from v2_visits where partner=who and day>=current_date-365),'[]'::jsonb),
+ 'orders',coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'product',s.items->0->>'id','title',(select string_agg(item->>'title',', ') from jsonb_array_elements(s.items) item),'price',s.basis/100,'subtotal',coalesce((select sum(i.price) from public.bv_order_items i where i.order_id=s.id),s.basis)/100,'buyer',coalesce(s.buyer_paid,(select amount from public.bv_orders where id=s.id))/100,'discount',coalesce((select sum(i.discount) from public.bv_order_items i where i.order_id=s.id),0)/100,'earned',s.earned,'rate',s.rate,'status',case when s.status='Reversed' then 'Refunded' when s.paid>now()-interval '7 days' then 'Pending' else 'Confirmed' end,'paymentConfirmed',s.status='Qualified','created',extract(epoch from s.paid)*1000,'available',extract(epoch from (s.paid+interval '7 days'))*1000,'link',coalesce(s.link_id::text,'personal'),'items',s.items,'reference',s.reversal_reference) order by paid desc) from sales s where partner=who),'[]'::jsonb),
+ 'payouts',coalesce((select jsonb_agg(jsonb_build_object('id',w.id,'amount',w.amount,'method',w.method,'destination',case when admin_view then w.destination when w.destination is null then 'Email delivery' else left(w.destination,2)||'••••@'||split_part(w.destination,'@',2) end,'created',extract(epoch from w.created)*1000,'status',case when w.state='Paid' then 'Completed' else w.state end,'updated',extract(epoch from coalesce(w.updated_at,w.created))*1000,'reference',case when w.state='Paid' then w.reference else '' end,'reason',case when w.state='Declined' then w.reference else '' end) order by created desc) from payouts w where partner=who),'[]'::jsonb),'tickets',coalesce((select jsonb_agg(jsonb_build_object('id',t.id,'name',t.contact_name,'email',t.contact_email,'subject',t.subject,'message',t.message,'state',t.state,'reply',t.reply,'replied',extract(epoch from t.replied_at)*1000,'created',extract(epoch from t.created)*1000) order by t.created desc) from v2_tickets t where t.partner=who),'[]'::jsonb),'notices','[]'::jsonb);
+end $function$;
