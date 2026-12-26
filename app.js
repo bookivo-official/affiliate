@@ -59,10 +59,10 @@ const studioBooks=[
  ['Master Yourself','yourself',3,'master-yourself'],
  ['Master Business','business',5,'master-business'],
  ['Master Psychology','psychology',7,'master-psychology'],
- ['The AI Toolkit','toolkit',9],
- ['250 Cinematic Portrait Prompts','portraits',0,'250-cinematic-portrait-prompts']
+ ['The AI Toolkit','toolkit',9,'ai-toolkit'],
+ ['250 Cinematic Portrait Prompts','portraits',11,'250-cinematic-portrait-prompts']
 ];
-const studioTitles=['Where does your money go?','Saving alone isn’t enough','500 reels saved','30 days of consistency','More sales, less profit','Before you spend ₹1','Pink elephant test','Which line is longer?','10 free AI tools','Still doing everything manually?'];
+const studioTitles=['Where does your money go?','Saving alone isn’t enough','500 reels saved','30 days of consistency','More sales, less profit','Before you spend ₹1','Pink elephant test','Which line is longer?','10 free AI tools','Still doing everything manually?','One photo, 250 possibilities','Copy the prompt'];
 function studioAssets([book,key,first,reel]){
  const path='assets/studio/', items=[];
  if(first)for(const n of [first,first+1])items.push([studioTitles[n-1],path+String(n).padStart(2,'0')+'-'+key+'.png','Feed · 4:5']);
