@@ -41,3 +41,5 @@ dialog:has(.contact-layout){width:min(1000px,calc(100vw - 36px));max-width:1000p
 .studio-video{display:block;width:100%;height:auto;max-height:530px;aspect-ratio:9/16;object-fit:contain;background:#071426}
 .studio-video-actions .btn{width:100%}
 @media(max-width:600px){.studio-videos{grid-template-columns:1fr}.studio-video-title{min-height:0}.studio-video{max-height:600px}}
+
+.studio-video-landscape{aspect-ratio:16/9;max-height:none}
