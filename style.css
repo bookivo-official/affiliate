@@ -33,3 +33,11 @@ dialog:has(.contact-layout){width:min(1000px,calc(100vw - 36px));max-width:1000p
 
 .google-auth[aria-disabled="true"]{opacity:.72;cursor:not-allowed}.google-pending{font-size:12px!important;margin:9px 0 0!important;color:var(--muted);line-height:1.5}
 @media(max-width:520px){.public-nav .row{flex:0 0 auto;gap:6px}.public-nav .row>a{display:none}.public-nav .brand{min-width:0}.public-nav .brand strong{font-size:17px}}
+
+/* Creator Studio: keep vertical reels uncropped and accessible. */
+.studio-videos{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));align-items:start;gap:16px}
+.studio-video-card{min-width:0;display:flex;flex-direction:column;gap:12px}
+.studio-video-title{min-height:2.8em;display:flex;align-items:center;font-size:15px;font-weight:800;letter-spacing:.02em}
+.studio-video{display:block;width:100%;height:auto;max-height:530px;aspect-ratio:9/16;object-fit:contain;background:#071426}
+.studio-video-actions .btn{width:100%}
+@media(max-width:600px){.studio-videos{grid-template-columns:1fr}.studio-video-title{min-height:0}.studio-video{max-height:600px}}
