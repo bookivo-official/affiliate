@@ -54,14 +54,47 @@ function salesPage(){return heading('Sales history','Follow each order without e
 function payoutProgress(w){if(!w)return '';let elapsed=Date.now()-w.created,completed=w.status==='Completed',declined=w.status==='Declined',hide=(completed||declined)&&elapsed>=dayMs;if(hide)return '';let stage=completed?3:declined?0:Math.min(3,elapsed<3600000?1:elapsed<43200000?2:3);if(w.status==='Processing')stage=Math.max(stage,2);let label=completed?'Completed':declined?'Declined':elapsed>=dayMs?'Awaiting confirmation · overdue':stage===1?'Requested':stage===2?'Processing':'Final processing';return card('<div class="between"><div><div class="eyebrow">Withdrawal status · '+esc(w.id)+'</div><h2 id="payout-stage">'+esc(label)+'</h2><p>'+esc(w.method)+' • '+time(w.created)+'</p></div><strong class="amount" style="font-size:24px">'+INR(w.amount)+'</strong></div><div class="timeline" role="progressbar" aria-label="Withdrawal progress" aria-valuenow="'+Math.round(stage*100/3)+'" aria-valuemin="0" aria-valuemax="100"><span class="phase '+(stage>=1?'red':'')+'"></span><span class="phase '+(stage>=2?'yellow':'')+'"></span><span class="phase '+(stage>=3?'green':'')+'"></span></div><div class="timeline-labels"><div><strong>Requested</strong>0–1 hour</div><div><strong>Processing</strong>1–12 hours</div><div><strong>'+(completed?'Completed ✓':'Final review')+'</strong>12–24 hours</div></div><div class="notice '+(completed?'success':declined?'warning':'')+'" style="margin-top:15px">'+(completed?'Paid early or on schedule. Reference: '+esc(w.reference):declined?'Request declined: '+esc(w.reason)+'. Funds returned to available balance.':'Usually processed within 24 hours. Completion is shown when admin confirms payment.')+'</div>','withdraw-progress');}
 function cooldown(){let w=partner.payouts[0],remaining=w?Math.max(0,w.created+dayMs-Date.now()):0;return remaining?Math.floor(Math.ceil(remaining/60000)/60)+'h '+(Math.ceil(remaining/60000)%60)+'m until your next withdrawal':'You can request a withdrawal now.';}
 function walletPage(){let w=partner.wallet,last=partner.payouts[0],cool=last&&last.created+dayMs>Date.now();return heading('Wallet & withdrawals','Your confirmed earnings, payout requests and payment history.','')+'<div class="stack"><div class="grid four">'+stat('Available',INR(w.available),'wallet','green','Ready to withdraw')+stat('Pending',INR(w.pending),'clock','yellow','Awaiting order confirmation')+stat('Processing',INR(w.reserved),'chart','','Reserved for withdrawals')+stat('Paid',INR(w.paid),'check','green','Lifetime paid')+'</div>'+card('<div class="withdraw-banner"><img src="assets/withdraw-banner.png" alt="Withdraw your earnings with UPI or gift cards">'+btn('Withdraw now','withdraw','','primary banner-withdraw','arrow')+'</div><p class="withdraw-caption">Withdrawals are generally processed within 24 hours. '+esc(cooldown())+'</p>','withdraw-banner-card')+card('<h2>Withdrawal history</h2>'+(partner.payouts.length?'<div class="table-wrap"><table><thead><tr><th>Request</th><th>Method</th><th>Amount</th><th>Status</th><th>Requested</th><th>Reference</th></tr></thead><tbody>'+partner.payouts.map(p=>'<tr><td>'+esc(p.id)+'</td><td>'+esc(p.method)+'<br><small>'+esc(p.destination)+'</small></td><td><b>'+INR(p.amount)+'</b></td><td>'+status(p.status)+'</td><td>'+time(p.created)+'</td><td>'+esc(p.reference||p.reason||'—')+'</td></tr>').join('')+'</tbody></table></div>':empty('No withdrawals yet','When you request a payout, details appear here.')))+'<div id="payout-progress">'+payoutProgress(last)+'</div></div>';}
-function studioPage(){const list=[
-{title:'250 CINEMATIC PORTRAIT PROMPTS',src:'assets/studio/250-cinematic-portrait-prompts.mp4'},
-{title:'MASTER MONEY',src:'assets/studio/master-money.mp4'},
-{title:'MASTER YOURSELF',src:'assets/studio/master-yourself.mp4'},
-{title:'MASTER PSYCHOLOGY',src:'assets/studio/master-psychology.mp4'},
-{title:'MASTER BUSINESS',src:'assets/studio/master-business.mp4'},
-{title:'250 CINEMATIC PORTRAIT PROMPTS (LANDSCAPE)',src:'assets/portrait-promo.mp4',landscape:true}
-];return heading('Creator studio','Ready-to-share Bookivo promotional assets. Add your referral code and disclose your partnership.')+'<div class="stack">'+card('<div class="between"><div><h2>Your caption toolkit</h2><p>Editable sample captions with your referral code.</p></div>'+pill('Affiliate disclosure required')+'</div><div class="notice" style="margin-top:12px">Affiliate · Discover practical Bookivo ebooks and save 5% with my code '+esc(partner.code)+'. '+esc(referralUrl())+'</div><div style="margin-top:10px">'+copyBtn('Copy caption','Affiliate · Discover practical Bookivo ebooks and save 5% with my code '+partner.code+'. '+referralUrl())+'</div>')+'<div class="between"><div><h2>Promotional videos</h2><p>Preview or download full-resolution promotional videos for your social channels.</p></div>'+pill(list.length+' videos')+'</div><div class="assets studio-videos">'+list.map(x=>card('<h3 class="studio-video-title">'+esc(x.title)+'</h3><video class="media studio-video'+(x.landscape?' studio-video-landscape':'')+'" src="'+esc(x.src)+'" controls preload="metadata" playsinline aria-label="'+esc(x.title)+'"></video><div class="row wrap studio-video-actions"><a class="btn glow primary" href="'+esc(x.src)+'" download>'+ico('download')+' Download video</a></div>','glow studio-video-card')).join('')+'</div></div>';}
+const studioBooks=[
+ ['Master Money','money',1,'master-money'],
+ ['Master Yourself','yourself',3,'master-yourself'],
+ ['Master Business','business',5,'master-business'],
+ ['Master Psychology','psychology',7,'master-psychology'],
+ ['The AI Toolkit','toolkit',9],
+ ['250 Cinematic Portrait Prompts','portraits',0,'250-cinematic-portrait-prompts']
+];
+const studioTitles=['Where does your money go?','Saving alone isn’t enough','500 reels saved','30 days of consistency','More sales, less profit','Before you spend ₹1','Pink elephant test','Which line is longer?','10 free AI tools','Still doing everything manually?'];
+function studioAssets([book,key,first,reel]){
+ const path='assets/studio/', items=[];
+ if(first)for(const n of [first,first+1])items.push([studioTitles[n-1],path+String(n).padStart(2,'0')+'-'+key+'.png','Feed · 4:5']);
+ if(['money','business','psychology'].includes(key))items.push([({money:'Free edition',business:'Profit challenge',psychology:'Colour test'})[key],path+key+'-story.png','Story · 9:16']);
+ if(reel)items.push([book,path+reel+'.mp4','Reel · 9:16',path+reel+'.jpg']);
+ if(key==='portraits')items.push([book,'assets/portrait-promo.mp4','Landscape · 16:9',path+'portrait-promo.jpg']);
+ return items.map(([title,url,format,poster])=>{
+ const label=esc(book+' — '+title);
+ const media=poster?'<video controls playsinline preload="none" poster="'+poster+'" src="'+url+'" aria-label="'+label+'"></video>':'<button class="studio-open" data-action="studio-preview" aria-label="Preview '+label+'"><img loading="lazy" decoding="async" src="'+url+'" alt="'+label+'"></button>';
+ return card('<div class="eyebrow">'+format+'</div><h3>'+esc(title)+'</h3>'+media+'<a class="btn primary" href="'+url+'" download>'+ico('download')+' Download '+(poster?'video':'image')+'</a>','studio-item');
+ }).join('');
+}
+function studioPage(){
+ const caption='Affiliate · Explore Bookivo ebooks with my code '+partner.code+' · '+referralUrl();
+ const filter='<label class="studio-filter">Choose an ebook<select id="studio-filter"><option value="">All ebooks</option>'+studioBooks.map(([book,key])=>'<option value="'+key+'">'+esc(book)+'</option>').join('')+'</select></label>';
+ return heading('Creator Studio','Select an ebook to find its posts, stories and videos.',filter)+
+ '<div class="stack">'+card('<div class="between"><h2>Your caption toolkit</h2>'+pill('Affiliate disclosure required')+'</div><p class="notice">'+esc(caption)+'</p>'+copyBtn('Copy caption',caption))+
+ '<p>Tap any image to enlarge it. Play videos here or download the original files.</p>'+
+ studioBooks.map(row=>'<section data-studio-book="'+row[1]+'"><h2>'+esc(row[0])+'</h2><div class="studio-grid">'+studioAssets(row)+'</div></section>').join('')+'</div>';
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='studio-filter')return;
+ document.querySelectorAll('[data-studio-book]').forEach(group=>{
+  group.hidden=!!e.target.value && group.dataset.studioBook!==e.target.value;
+  if(group.hidden)group.querySelectorAll('video').forEach(v=>v.pause());
+ });
+});
+document.addEventListener('play',e=>{
+ if(e.target.matches?.('.studio-item video'))document.querySelectorAll('.studio-item video').forEach(v=>{if(v!==e.target)v.pause()});
+},true);
+
+
 function invitationDetails(){const i=partner.invitation;let rate=Number(i?.rate||partner.boost||0);if(i||rate){let active=i?i.active===true:!!partner.boost;let until=i?.until||partner.boostUntil;let unlocked=partner.count>=10;return '<div class="notice '+(active||unlocked?'success':'warning')+'" style="margin:14px 0"><div class="eyebrow">Invitation redeemed</div>'+(i?.code?'<div class="codebox" style="margin:10px 0"><code>'+esc(i.code)+'</code></div>':'')+'<h2>'+esc(rate)+'% on your first 10 qualifying sales</h2><p style="margin-top:8px">40% commission from your 11th qualifying sale onward.</p>'+(until?'<p style="margin-top:8px">Starter boost '+(active?'valid until ':'expired on ')+day(until)+'.</p>':'')+'<p style="margin-top:8px">'+(unlocked?'Level 2 unlocked. ':'')+'Current commission: <strong>'+esc(partner.rate)+'%</strong>.</p></div>';}return '<p>Have a special invitation from Bookivo? Redeem it to unlock a higher starter commission.</p><form id="boost-form" style="margin:15px 0">'+field('Promotional boost code','code','text','','required maxlength="32" placeholder="CREATOR25" autocomplete="off" autocapitalize="characters"')+'<button class="btn primary glow">Apply invitation</button></form>';}
 function invitationScreen(){const used=!!(partner.invitation||partner.boost);return '<div class="auth-shell"><header class="public-nav">'+brand()+'<div class="row">'+btn('','theme','','iconbtn',document.documentElement.dataset.theme==='dark'?'sun':'moon')+'</div></header><main id="main" class="public-main">'+card('<div class="eyebrow">Account verified</div><h1>Special invitation</h1><p>'+(used?'Your invitation has been applied.':'Do you have a promotional code? This is optional; you can also enter it later in Settings.')+'</p>'+invitationDetails()+'<div class="divider"></div>'+btn(used?'Continue to dashboard':'Skip for now','nav','home',used?'primary':'ghost','arrow'),'auth-card')+'</main></div>';}
 function settingsPage(){return heading('Settings','Manage your profile, verification, creator invitations and preferences.')+'<div class="grid two">'+card('<h2>Partner profile</h2><p>Your display name appears on referral pages.</p><form id="profile-form" style="margin-top:14px">'+field('Display name','name','text',partner.name,'required maxlength="70"')+'<label>Verified email<input value="'+esc(partner.email)+'" disabled></label><button class="btn glow primary">Save profile</button></form><div class="divider"></div><div class="between"><div><b>Mobile number</b><p>'+esc(partner.phone||'Not verified')+'</p></div>'+btn(partner.verified?'Update number':'Verify phone','phone','','','shield')+'</div>')+card('<h2>Creator invitation</h2>'+invitationDetails()+'<div class="divider"></div><h2>Appearance</h2><div class="row wrap">'+btn('Switch theme','theme','','','sun')+btn('Sign out','logout','','signout','logout')+'</div>')+card('<h2>Security & privacy</h2><p>Only your own referral orders are visible. Other partners and buyer identities are not displayed. Your data is securely loaded from Bookivo.</p><div style="margin-top:12px">'+btn('Contact support','support','Account question','','help')+'</div>')+card('<h2>Notifications</h2><p>View new sales, milestones and withdrawal updates.</p><div style="margin-top:12px">'+btn('Open notifications','notifications','','','bell')+'</div>')+'</div>';}
@@ -113,6 +146,10 @@ case 'nav':route(v);break;
 case 'theme':toggleTheme();break;
 case 'collapse':document.documentElement.classList.toggle('shell-collapsed');break;
 case 'notifications':if(!$('#notification-panel')){try{let d=await get('/api/state');partner=d.partner||partner;}catch{}}notifications();break;
+case 'studio-preview':{
+ const img=b.querySelector('img'),url=esc(img.getAttribute('src'));
+ modalOpen(img.alt,'<img class="studio-full" src="'+url+'" alt="'+esc(img.alt)+'"><a class="btn primary" href="'+url+'" download>'+ico('download')+' Download image</a>');break;
+}
 case 'close':modal.close();break;
 case 'logout':modalOpen('Are you sure you want to sign out?','<p>You can sign in again whenever you like.</p><div class="row wrap">'+btn('Cancel','close','','ghost')+btn('Sign out','logout-confirm','','signout','logout')+'</div>');break;
 case 'logout-confirm':modal.close();await act('logout');ui='landing';location.hash='';render();toast('Signed out');break;
